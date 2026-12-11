@@ -52,6 +52,12 @@ class FanHMI:
             controls, text="Stop", command=self.stop
         )
         self.stop_button.pack(side="left", padx=(0, 8))
+        self.fault_button = ttk.Button(
+            controls,
+            text="Simulate conveyor jam",
+            command=self.simulate_fault,
+        )
+        self.fault_button.pack(side="left", padx=(0, 8))
 
         ttk.Button(
             controls, text="Reset", command=self.reset
@@ -169,15 +175,23 @@ class FanHMI:
         ).pack()
 
     def update_buttons(self):
+        can_start = (
+            not self.line.running
+            and not self.line.fault_reason
+        )
+
         self.start_button.configure(
-            state="disabled" if self.line.running else "normal"
+            state="normal" if can_start else "disabled"
         )
         self.stop_button.configure(
             state="normal" if self.line.running else "disabled"
         )
+        self.fault_button.configure(
+            state="normal" if self.line.running else "disabled"
+        )
 
     def start(self):
-        if self.line.running:
+        if self.line.running or self.line.fault_reason:
             return
 
         self.line.start()
@@ -196,6 +210,38 @@ class FanHMI:
         self.status.set("Paused")
         self.update_buttons()
 
+    def simulate_fault(self):
+        if not self.line.running:
+            return
+
+        self.cancel_timer()
+        self.line.trigger_fault()
+        self.status.set(
+            f"FAULT: {self.line.fault_reason} — press Reset"
+        )
+
+        # Highlight the most recently processed stage.
+        if self.line.current_fan is not None:
+            stage = max(0, self.line.current_fan.stage - 1)
+            self.stage_labels[stage].configure(
+                bg="#b91c1c",
+                fg="white",
+            )
+
+        self.log.insert(
+            "",
+            "end",
+            values=(
+                "Machine",
+                "Conveyor",
+                "Fault",
+                self.line.fault_reason,
+            ),
+            tags=("rejected",),
+        )
+        self.log.yview_moveto(1.0)
+        self.update_buttons()
+        
     def reset(self):
         self.cancel_timer()
         self.line.reset()

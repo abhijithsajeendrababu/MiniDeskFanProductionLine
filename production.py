@@ -39,6 +39,7 @@ class ProductionLine:
     def reset(self):
         """Clear production progress and counters."""
         self.running = False
+        self.fault_reason = ""
         self.current_fan = None
         self.started = 0
         self.completed = 0
@@ -46,11 +47,22 @@ class ProductionLine:
         self.history = []
 
     def start(self):
-        """Start or resume production."""
+        """Start production only when no machine fault is active."""
+        if self.fault_reason:
+            return
+
         self.running = True
 
     def stop(self):
         """Pause production, keeping the current fan."""
+        self.running = False
+
+    def trigger_fault(self):
+        """Simulate a conveyor jam while production is running."""
+        if not self.running:
+            return
+
+        self.fault_reason = "Conveyor jam"
         self.running = False
 
     def step(self):
