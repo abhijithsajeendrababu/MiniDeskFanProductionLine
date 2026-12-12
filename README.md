@@ -213,9 +213,11 @@ Add an InfluxDB data source with these settings:
 
 Leave Basic authentication disabled, then select Save & test.
 
-Import `grafana/fan-production-dashboard.json` through Grafana's dashboard import option. If the imported panels cannot find their data source, edit each panel and select the new Fan InfluxDB data source.
+Import `grafana/fan-production-dashboard.json` through Grafana's dashboard import option. The JSON references the original data source ID. On a fresh Grafana installation, edit all seven imported panels, select your new **Fan InfluxDB** data source, apply each panel change, and save the dashboard.
 
-The dashboard contains motor speed, temperature, and vibration panels. Use Last 15 minutes and a 5-second refresh while the HMI is producing fans.
+The dashboard includes four summary panels for completed fans, rejected fans, rejection rate, and conveyor jam count, plus three graphs for motor speed, temperature, and vibration. Its saved time range is **Last 24 hours**, with a **5-second refresh**. Use **Last 15 minutes** for a shorter live demonstration.
+
+Summary panels count stored events within the selected time range, including events from before an HMI Reset or restart. Rejection rate is rejected fans divided by completed plus rejected fans, multiplied by 100. It displays zero when that time range contains no completed or rejected fans.
 
 ## Stop and resume
 
