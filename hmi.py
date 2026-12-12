@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from production import ProductionLine
+from database import ProductionDatabase
 
 
 class FanHMI:
@@ -12,6 +13,7 @@ class FanHMI:
     def __init__(self, root):
         self.root = root
         self.line = ProductionLine()
+        self.database = ProductionDatabase()
         self.timer_id = None
 
         root.title("Mini Desk Fan Production Line — HMI")
@@ -269,6 +271,7 @@ class FanHMI:
             return
 
         event = self.line.step()
+        self.database.record(event, self.line)
 
         self.current_fan.set(f"#{event['fan_id']}")
         self.completed.set(str(self.line.completed))
@@ -325,6 +328,7 @@ class FanHMI:
     def close(self):
         self.cancel_timer()
         self.line.stop()
+        self.database.close()
         self.root.destroy()
 
 
