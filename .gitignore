@@ -7,3 +7,9 @@ __pycache__/
 
 # Local maintenance database and SQLite temporary files
 /cmms.db*
+
+# Reproducible synthetic AI images
+/ai/data/
+
+# Locally trained model; regenerate using python -m ai.train
+/ai/models/

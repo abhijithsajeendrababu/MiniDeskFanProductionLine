@@ -1,5 +1,9 @@
 """Operator interface for the mini desk fan production line."""
 
+from pathlib import Path
+from queue import Queue, Empty
+from threading import Thread
+from tkinter import filedialog
 import tkinter as tk
 from tkinter import ttk
 
@@ -19,6 +23,12 @@ class FanHMI:
         self.database = ProductionDatabase()
         self.maintenance = MaintenanceDatabase()
         self.maintenance_window = None
+        self.ai_queue = Queue()
+        self.ai_poll_id = None
+        self.ai_inspector = None
+        self.ai_status = tk.StringVar(
+            value="AI: manual inspection of synthetic fan drawings"
+        )
         self.timer_id = None
 
         root.title("Mini Desk Fan Production Line — HMI")
@@ -80,6 +90,16 @@ class FanHMI:
             text="Maintenance",
             command=self.open_maintenance,
         ).pack(side="left", padx=8)
+
+        ai_controls = ttk.Frame(main)
+        ai_controls.pack(fill="x", pady=(10, 0))
+        self.inspect_button = ttk.Button(
+            ai_controls, text="Inspect Image", command=self.inspect_image
+        )
+        self.inspect_button.pack(side="left", padx=(0, 10))
+        ttk.Label(
+            ai_controls, textvariable=self.ai_status, wraplength=650
+        ).pack(side="left")
 
         counters = ttk.Frame(main)
         counters.pack(fill="x", pady=15)
@@ -365,8 +385,93 @@ class FanHMI:
             self.root, self.maintenance
         )
 
+    def inspect_image(self):
+        path = filedialog.askopenfilename(
+            parent=self.root,
+            title="Select a synthetic fan drawing",
+            initialdir=str(Path(__file__).parent / "ai" / "data" / "test"),
+            filetypes=[("Image files", "*.png *.jpg *.jpeg *.bmp"),
+                       ("All files", "*.*")],
+        )
+        if not path:
+            return
+
+        self.inspect_button.configure(state="disabled")
+        self.ai_status.set("AI: inspecting image...")
+        Thread(target=self._inspect_worker, args=(path,), daemon=True).start()
+        self.ai_poll_id = self.root.after(100, self._poll_inspection)
+
+    def _inspect_worker(self, path):
+        # Worker threads never access Tkinter widgets.
+        try:
+            from ai.inspect_image import FanInspector
+            from PIL import Image, ImageOps
+
+            if self.ai_inspector is None:
+                self.ai_inspector = FanInspector()
+            result = self.ai_inspector.predict(path)
+            with Image.open(path) as source:
+                preview = ImageOps.exif_transpose(source).convert("RGB")
+                preview.thumbnail((300, 300))
+            self.ai_queue.put(("ok", path, result, preview))
+        except Exception as error:
+            self.ai_queue.put(("error", str(error), None, None))
+
+    def _poll_inspection(self):
+        self.ai_poll_id = None
+        try:
+            outcome, detail, result, preview = self.ai_queue.get_nowait()
+        except Empty:
+            self.ai_poll_id = self.root.after(100, self._poll_inspection)
+            return
+
+        self.inspect_button.configure(state="normal")
+        if outcome == "error":
+            self.ai_status.set("AI: inspection failed")
+            messagebox.showerror("Image inspection", detail, parent=self.root)
+            return
+
+        from PIL import ImageTk
+
+        label = result["label"].replace("_", " ").title()
+        self.ai_status.set(f"AI: {label} | model score {result['score']:.1%}")
+        window = tk.Toplevel(self.root)
+        window.title("AI Image Inspection - Synthetic Fan Drawing")
+        window.geometry("520x560")
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(
+            frame, text=f"Prediction: {label}",
+            font=("Segoe UI", 17, "bold"),
+        ).pack(pady=(0, 8))
+        ttk.Label(frame, text=f"Image: {Path(detail).name}").pack()
+        photo = ImageTk.PhotoImage(preview, master=window)
+        image_label = ttk.Label(frame, image=photo)
+        image_label.image = photo
+        image_label.pack(pady=12)
+        ttk.Label(
+            frame, text=f"Model score: {result['score']:.1%}",
+            font=("Segoe UI", 12, "bold"),
+        ).pack()
+        scores = " | ".join(
+            f"{name.replace('_', ' ')}: {score:.1%}"
+            for name, score in result["class_scores"].items()
+        )
+        ttk.Label(frame, text=scores, wraplength=460).pack(pady=8)
+        ttk.Label(
+            frame,
+            text=("For synthetic fan drawings only. The score is not a "
+                  "guarantee of correctness. This manual inspection does "
+                  "not change production counts."),
+            wraplength=460,
+        ).pack(pady=8)
+        ttk.Button(frame, text="Close", command=window.destroy).pack(pady=8)
+
     def close(self):
         self.cancel_timer()
+        if self.ai_poll_id is not None:
+            self.root.after_cancel(self.ai_poll_id)
+            self.ai_poll_id = None
         self.line.stop()
         self.database.close()
         self.root.destroy()

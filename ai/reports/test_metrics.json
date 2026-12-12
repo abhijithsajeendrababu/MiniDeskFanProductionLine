@@ -1,0 +1,69 @@
+{
+  "trained_at": "2026-12-12T06:24:22+00:00",
+  "train_samples": 900,
+  "test_samples": 270,
+  "train_accuracy": 1.0,
+  "test_accuracy": 0.9814814814814815,
+  "class_order": [
+    "normal",
+    "missing_blade",
+    "missing_guard"
+  ],
+  "confusion_matrix": [
+    [
+      85,
+      5,
+      0
+    ],
+    [
+      0,
+      90,
+      0
+    ],
+    [
+      0,
+      0,
+      90
+    ]
+  ],
+  "classification_report": {
+    "normal": {
+      "precision": 1.0,
+      "recall": 0.9444444444444444,
+      "f1-score": 0.9714285714285714,
+      "support": 90.0
+    },
+    "missing_blade": {
+      "precision": 0.9473684210526315,
+      "recall": 1.0,
+      "f1-score": 0.972972972972973,
+      "support": 90.0
+    },
+    "missing_guard": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 90.0
+    },
+    "accuracy": 0.9814814814814815,
+    "macro avg": {
+      "precision": 0.9824561403508771,
+      "recall": 0.9814814814814815,
+      "f1-score": 0.9814671814671815,
+      "support": 270.0
+    },
+    "weighted avg": {
+      "precision": 0.9824561403508771,
+      "recall": 0.9814814814814815,
+      "f1-score": 0.9814671814671815,
+      "support": 270.0
+    }
+  },
+  "package_versions": {
+    "scikit-learn": "1.9.1",
+    "numpy": "2.4.6",
+    "pillow": "13.0.0",
+    "joblib": "1.6.0"
+  },
+  "limitation": "Train and test images come from the same synthetic generator. These results do not demonstrate accuracy on real photographs."
+}
