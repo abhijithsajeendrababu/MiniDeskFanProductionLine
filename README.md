@@ -176,7 +176,7 @@ The exported dashboard JSON backs up the dashboard configuration, not the measur
 - Measurements and defect probabilities are demonstration values.
 - The conveyor jam is triggered manually for testing.
 - Reset clears the active session.
-- Machine-fault log entries are currently displayed in the HMI but are not stored in InfluxDB.
+- Conveyor-jam events are stored in InfluxDB under `fan_machine_events`.
 - Failed database writes are reported in the terminal; there is no durable offline queue.
 - The HMI's in-memory production history grows during a session.
 

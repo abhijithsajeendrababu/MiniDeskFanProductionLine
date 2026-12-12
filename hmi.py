@@ -243,6 +243,7 @@ class FanHMI:
         )
         self.log.yview_moveto(1.0)
         self.update_buttons()
+        self.database.record_fault(self.line)
         
     def reset(self):
         self.cancel_timer()

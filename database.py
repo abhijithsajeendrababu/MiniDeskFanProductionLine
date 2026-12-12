@@ -1,6 +1,7 @@
 """Send simulated fan production data to InfluxDB."""
 
 import os
+from time import time_ns
 from pathlib import Path
 from uuid import uuid4
 
@@ -73,6 +74,33 @@ class ProductionDatabase:
             point.field(
                 "vibration_mm_s", float(event["vibration_mm_s"])
             )
+
+        self.writer.write(
+            bucket="fan-production",
+            org="fan-project",
+            record=point,
+        )
+
+    def record_fault(self, line):
+        """Record a machine fault separately from product defects."""
+        if not line.fault_reason:
+            return
+
+        point = (
+            Point("fan_machine_events")
+            .tag("line", "A")
+            .tag("session", self.session_id)
+            .tag("machine", "Conveyor")
+            .tag("status", "fault")
+            .field("reason", line.fault_reason)
+            .field("fault_count", 1)
+            .field("completed", line.completed)
+            .field("rejected", line.rejected)
+            .time(time_ns(), WritePrecision.NS)
+        )
+
+        if line.current_fan is not None:
+            point.field("fan_id", line.current_fan.number)
 
         self.writer.write(
             bucket="fan-production",
