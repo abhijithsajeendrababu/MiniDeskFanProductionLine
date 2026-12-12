@@ -294,7 +294,7 @@
           "refId": "A"
         }
       ],
-      "title": "Fan Temperature (°C",
+      "title": "Fan Temperature (°C)",
       "type": "timeseries"
     }
   ],
