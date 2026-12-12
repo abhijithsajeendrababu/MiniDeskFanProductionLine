@@ -9,7 +9,7 @@ Student ID: 100008146
 
 The system simulates fan assembly, product inspection, rejection, and packaging. A Tkinter HMI provides operator controls and displays production progress.
 
-Production events and simulated inspection measurements are stored in InfluxDB. Grafana displays motor speed, temperature, and vibration.
+Production events and simulated inspection measurements are stored in InfluxDB. Grafana displays motor speed, temperature, and vibration. A basic Computerized Maintenance Management System (CMMS) stores conveyor-jam maintenance records in a local SQLite database. A trained Random Forest model provides manual image inspection for synthetic fan drawings.
 
 ## Production stages
 
@@ -30,7 +30,7 @@ Assembly defects are simulated using probabilities. Inspection checks use these 
 
 Rejected fans are recorded with a defect reason.
 
-All measurements and defects are simulated. The system does not control physical equipment or use AI image inspection.
+All measurements and defects are simulated. The system does not control physical equipment. AI image inspection is a separate manual demonstration using synthetic drawings; it does not determine the production simulation's pass/reject decisions.
 
 ## Requirements
 
@@ -39,9 +39,11 @@ All measurements and defects are simulated. The system does not control physical
 - A web browser
 - Internet access for the initial package and Docker image downloads
 
+SQLite is included with Python. The AI model trains locally on the CPU and does not require a GPU, an external AI service, or an API key.
+
 ## Initial setup
 
-Open a terminal in the project folder.
+Open a terminal in the project folder. Run all commands below from that folder.
 
 Create a Python environment:
 
@@ -49,7 +51,7 @@ Create a Python environment:
 py -3.11 -m venv .venv
 ```
 
-Install the dependencies:
+Install the dependencies, including the AI packages:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -61,7 +63,7 @@ Copy the example settings:
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and replace every placeholder with your own password or token. Use a long random token for `INFLUX_TOKEN`.
+Edit `.env` and replace every placeholder with your own password or token. Use a long random token for `INFLUX_TOKEN`. Copy the example only when creating a new `.env` file; keep your existing credentials when updating this project.
 
 The `.env` file contains local credentials and must not be committed to Git.
 
@@ -79,6 +81,8 @@ docker compose ps
 
 The initialization settings create the accounts and bucket on the first startup with empty volumes. Editing `.env` afterward does not automatically change existing account passwords or tokens.
 
+For image inspection, complete the AI setup below before using **Inspect Image**. Production and CMMS can be used without a trained AI model.
+
 ## Start the HMI
 
 ```powershell
@@ -87,10 +91,12 @@ The initialization settings create the accounts and bucket on the first startup 
 
 - **Start:** Begin or resume production.
 - **Stop:** Pause production while retaining the current fan.
-- **Simulate conveyor jam:** Stop production and display a machine fault.
+- **Simulate conveyor jam:** Stop production, display a machine fault, record the event in InfluxDB, and create an Open maintenance record.
 - **Reset:** Clear the fault, current fan, counters, and on-screen log. Production remains stopped until Start is pressed.
+- **Maintenance:** View and complete stored maintenance records.
+- **Inspect Image:** Select a synthetic fan drawing and display the AI prediction.
 
-Reset does not delete records already stored in InfluxDB.
+Reset does not delete records already stored in InfluxDB or the local maintenance database.
 
 To run the terminal demonstration instead:
 
@@ -98,7 +104,79 @@ To run the terminal demonstration instead:
 .\.venv\Scripts\python.exe production.py
 ```
 
-The demonstration processes ten fans. It does not write to InfluxDB.
+The demonstration processes ten fans. It does not write to InfluxDB or create CMMS records.
+
+## CMMS: maintenance records
+
+The HMI automatically creates `cmms.db` in the project folder when it starts. This SQLite database stores maintenance records separately from the InfluxDB production and machine-event data.
+
+To demonstrate the maintenance workflow:
+
+1. Start production in the HMI.
+2. Click **Simulate conveyor jam**. Production stops and displays **FAULT: Conveyor jam — press Reset**. An **Open** record is created for the Conveyor.
+3. Click **Maintenance** to view the record. The table shows its ID, creation time, machine, reason, status, completion time, and repair notes. All maintenance timestamps are in UTC.
+4. Select the Open record and click **Complete selected record**.
+5. Enter repair notes describing the simulated maintenance, for example: "Removed the simulated conveyor obstruction and checked the belt."
+6. Confirm the notes. The record changes to **Completed** and receives a completion timestamp. Use **Refresh** to reload the records when needed.
+7. Close the maintenance window, click **Reset**, then **Start** to resume production.
+
+Repair notes are required to complete a record. Completing a maintenance record does not clear the HMI fault or restart production. Reset can clear the fault independently; this demonstration does not enforce maintenance completion before restarting.
+
+Maintenance records remain available after closing and restarting the HMI. Reset does not remove them. The local `cmms.db` file is excluded from Git, so a fresh clone starts with an empty maintenance database. To back up existing maintenance records, close the HMI and copy `cmms.db` to a separate backup location. Keep the local database if you want to retain your maintenance history.
+
+## AI: synthetic fan image inspection
+
+The AI feature classifies front-view synthetic fan drawings into three classes:
+
+| Class | Meaning |
+|---|---|
+| normal | All three blades and the protective guard are drawn |
+| missing_blade | One blade is absent |
+| missing_guard | The protective guard is absent |
+
+### Generate the training and test images
+
+After installing the requirements, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m ai.generate_data
+```
+
+This creates 900 training images (300 per class) and 270 test images (90 per class) under `ai/data/`. Training and test splits use separate fixed random seeds. These images are generated drawings, not real fan photographs.
+
+### Train and evaluate the model
+
+```powershell
+.\.venv\Scripts\python.exe -m ai.train
+```
+
+The script trains a Random Forest with 250 trees using the training split, checks for identical files shared between the splits, and evaluates the model on the separate test split. It saves:
+
+- `ai/models/fan_classifier.joblib`: the locally trained model and its metadata.
+- `ai/reports/test_metrics.json`: sample counts, accuracy, per-class results, confusion matrix, and package versions.
+- `ai/reports/confusion_matrix.csv`: actual classes versus predicted classes.
+- `ai/reports/test_predictions.csv`: the prediction for each test image.
+
+The committed evaluation reports record **265 correct predictions out of 270 test images (98.1% accuracy)**. Five normal drawings were classified as missing a blade. This result applies to this synthetic dataset; training and test images use the same drawing generator and do not demonstrate accuracy on real photographs. Model scores shown during inspection are not guarantees of correctness.
+
+Generated images in `ai/data/` and the trained model in `ai/models/` are excluded from Git. After cloning the repository, run image generation and training to recreate them. Training again replaces the local model and evaluation reports. Restart the HMI after retraining so it loads the new model.
+
+### Inspect an image in the HMI
+
+1. Start the HMI and click **Inspect Image**.
+2. Choose a sample such as `ai/data/test/normal/0000.png`, `ai/data/test/missing_blade/0000.png`, or `ai/data/test/missing_guard/0000.png`.
+3. Review the image preview, predicted class, model score, and scores for all three classes.
+4. Close the result window when finished. Inspection runs in a background worker so the HMI remains responsive.
+
+Manual image inspection does not change completed/rejected counts, create maintenance records, or write AI results to InfluxDB.
+
+To inspect a drawing from the terminal instead:
+
+```powershell
+.\.venv\Scripts\python.exe -m ai.inspect_image ai/data/test/normal/0000.png
+```
+
+If inspection reports **No trained model found**, generate the images and run training. If an AI package is missing, install `requirements.txt` using the project's virtual-environment Python as shown above. Only load the model generated locally by this project's training script.
 
 ## Database and dashboard
 
@@ -110,9 +188,10 @@ Open http://localhost:8087.
 - Password: The `INFLUX_PASSWORD` value in `.env`
 - Organization: `fan-project`
 - Bucket: `fan-production`
-- Measurement: `fan_production`
+- Production measurement: `fan_production`
+- Machine-event measurement: `fan_machine_events`
 
-The HMI records production-stage events, counters, rejection reasons, and inspection readings. Inspection measurements are recorded once per tested fan.
+The HMI records production-stage events, counters, rejection reasons, and inspection readings. Inspection measurements are recorded once per tested fan. Conveyor jams are recorded separately as machine events.
 
 ### Grafana
 
@@ -154,17 +233,26 @@ Resume them later:
 docker compose up -d
 ```
 
-Docker volumes preserve InfluxDB records and saved Grafana dashboards across container restarts. Deleting the volumes deletes that stored information.
+Docker volumes preserve InfluxDB records and saved Grafana dashboards across container restarts. Deleting the volumes deletes that stored information. Maintenance records persist separately in the project's `cmms.db` file.
 
-The exported dashboard JSON backs up the dashboard configuration, not the measurement data.
+The exported dashboard JSON backs up the dashboard configuration, not the measurement data or maintenance database.
 
 ## Project files
 
-| File | Purpose |
+| File or folder | Purpose |
 |---|---|
 | production.py | Production stages, inspection, counters, and faults |
-| hmi.py | Tkinter operator interface |
+| hmi.py | Tkinter operator interface and manual AI inspection |
 | database.py | Background writes to InfluxDB |
+| cmms.py | SQLite maintenance storage and record viewer |
+| cmms.db | Local maintenance history; created automatically and excluded from Git |
+| ai/generate_data.py | Reproducible synthetic training and test images |
+| ai/train.py | Random Forest training and evaluation |
+| ai/inspect_image.py | Shared image preprocessing and model inference |
+| ai/reports/ | Saved evaluation metrics, confusion matrix, and predictions |
+| ai/data/ | Generated images; excluded from Git |
+| ai/models/ | Locally trained model; excluded from Git |
+| evidence/ | Screenshots of production, faults, CMMS, Grafana, and AI results |
 | docker-compose.yml | InfluxDB and Grafana services |
 | requirements.txt | Python dependencies |
 | .env.example | Credential placeholders |
@@ -175,17 +263,20 @@ The exported dashboard JSON backs up the dashboard configuration, not the measur
 - One fan is processed at a time.
 - Measurements and defect probabilities are demonstration values.
 - The conveyor jam is triggered manually for testing.
-- Reset clears the active session.
-- Conveyor-jam events are stored in InfluxDB under `fan_machine_events`.
-- Failed database writes are reported in the terminal; there is no durable offline queue.
+- Reset clears the active production session.
+- CMMS is a basic local record workflow, without scheduling, user roles, or a maintenance-completion restart interlock.
+- AI is a manual classifier for synthetic drawings and has not been validated on real photographs. Its results do not affect production decisions.
+- Failed InfluxDB writes are reported in the terminal; there is no durable offline queue.
 - The HMI's in-memory production history grows during a session.
 
 ## AI assistance
 
-AI assistance was used to develop and explain parts of the code. The accompanying project report documents the prompts, changes, testing, and limitations.
+AI assistance was used to develop and explain parts of the code. The accompanying project report documents the prompts, changes, testing, and limitations. This development assistance is separate from the locally trained image classifier described above.
 
 ## Technical references
 
 - Python Tkinter: https://docs.python.org/3/library/tkinter.html
+- Python SQLite: https://docs.python.org/3/library/sqlite3.html
 - InfluxDB Docker setup: https://docs.influxdata.com/influxdb/v2/install/use-docker-compose/
 - Grafana Docker setup: https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/
+- scikit-learn Random Forest: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
