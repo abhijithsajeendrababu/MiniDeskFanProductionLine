@@ -4,6 +4,9 @@ import tkinter as tk
 from tkinter import ttk
 
 from production import ProductionLine
+import sqlite3
+from tkinter import messagebox
+from cmms import MaintenanceDatabase, MaintenanceWindow
 from database import ProductionDatabase
 
 
@@ -14,6 +17,8 @@ class FanHMI:
         self.root = root
         self.line = ProductionLine()
         self.database = ProductionDatabase()
+        self.maintenance = MaintenanceDatabase()
+        self.maintenance_window = None
         self.timer_id = None
 
         root.title("Mini Desk Fan Production Line — HMI")
@@ -69,6 +74,12 @@ class FanHMI:
             controls, textvariable=self.status,
             font=("Segoe UI", 11, "bold"),
         ).pack(side="right")
+
+        ttk.Button(
+            controls,
+            text="Maintenance",
+            command=self.open_maintenance,
+        ).pack(side="left", padx=8)
 
         counters = ttk.Frame(main)
         counters.pack(fill="x", pady=15)
@@ -243,6 +254,22 @@ class FanHMI:
         )
         self.log.yview_moveto(1.0)
         self.update_buttons()
+        try:
+            self.maintenance.create_record(
+                "Conveyor", self.line.fault_reason
+            )
+            if (
+                self.maintenance_window is not None
+                and self.maintenance_window.winfo_exists()
+            ):
+                self.maintenance_window.refresh()
+        except sqlite3.Error as error:
+            messagebox.showerror(
+                "Maintenance record not saved",
+                str(error),
+                parent=self.root,
+            )
+
         self.database.record_fault(self.line)
         
     def reset(self):
@@ -324,6 +351,18 @@ class FanHMI:
         self.timer_id = self.root.after(
             self.STAGE_INTERVAL_MS,
             self.process_stage,
+        )
+
+    def open_maintenance(self):
+        if (
+            self.maintenance_window is not None
+            and self.maintenance_window.winfo_exists()
+        ):
+            self.maintenance_window.lift()
+            return
+
+        self.maintenance_window = MaintenanceWindow(
+            self.root, self.maintenance
         )
 
     def close(self):

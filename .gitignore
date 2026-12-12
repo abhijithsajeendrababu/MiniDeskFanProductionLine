@@ -4,3 +4,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Local maintenance database and SQLite temporary files
+/cmms.db*
