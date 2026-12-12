@@ -16,4 +16,4 @@ On 12 December 2026, the production HMI stayed responsive through a 3 minute 11 
 
 1. The HMI shows fan 461 at the blade and guard stage after Stop and Start, with 382 completed and 78 rejected. [HMI during the outage](database-outage-hmi-responsive.png)
 2. The terminal shows the failed write and refused connection to InfluxDB. [Database write errors](database-outage-write-errors.png)
-3. The four summary panels and three inspection graphs show data after recovery. [Recovered Grafana dashboard](database-outage-grafana-recovered.png)
+3. The replacement screenshot shows all seven panels queried again for the original recovery window (09:49:19.933–10:04:19.933 UTC). This later query returned 92 completed fans, 19 rejected fans, a 17.1% rejection rate and zero jams. The Dashboard row above records the counts visible during the live test. [Recovered Grafana dashboard](database-outage-grafana-recovered.png)
