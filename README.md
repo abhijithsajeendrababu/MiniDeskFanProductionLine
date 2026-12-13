@@ -265,7 +265,7 @@ The exported dashboard JSON backs up the dashboard configuration, not the measur
 - One fan is processed at a time.
 - Measurements and defect probabilities are demonstration values.
 - The conveyor jam is triggered manually for testing.
-- Reset clears the active production session.
+- Reset clears production progress, counters, and the on-screen log. The InfluxDB session ID remains unchanged until the HMI restarts.
 - CMMS is a basic local record workflow, without scheduling, user roles, or a maintenance-completion restart interlock.
 - AI is a manual classifier for synthetic drawings and has not been validated on real photographs. Its results do not affect production decisions.
 - Failed InfluxDB writes are reported in the terminal; there is no durable offline queue.
